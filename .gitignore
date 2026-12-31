@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+/.local/
+/bin/
+**/node_modules/
+frontend/dist/
+**/test-results/
+**/playwright-report/
+*.pem
+*.key
+*.dump
+*.exe
+*.log
+coverage.out
+*.tsbuildinfo

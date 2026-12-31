@@ -1,0 +1,12 @@
+groups:
+  - name: gateway
+    rules:
+      - alert: ElevatedErrors
+        expr: sum(rate(nexusflow_http_requests_total{status=~"5.."}[1m])) / sum(rate(nexusflow_http_requests_total[1m])) > 0.05
+        for: 1m
+      - alert: ElevatedLatency
+        expr: histogram_quantile(0.95, sum by(le) (rate(nexusflow_http_request_duration_seconds_bucket[1m]))) > 1
+        for: 1m
+      - alert: NoHealthyUpstreams
+        expr: max(nexusflow_upstream_health) == 0 or max(up{job="nexusflow"}) == 0
+        for: 15s

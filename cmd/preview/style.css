@@ -1,0 +1,301 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f4f7f8;
+  color: #142936;
+  font:
+    15px/1.5 "Segoe UI",
+    system-ui,
+    sans-serif;
+}
+header,
+.logo,
+.request,
+.stats,
+.flow,
+.target,
+button {
+  display: flex;
+  align-items: center;
+}
+header,
+.request,
+.stats {
+  justify-content: space-between;
+}
+header {
+  background: white;
+  padding: 18px max(5vw, calc((100vw - 940px) / 2));
+  border-bottom: 1px solid #d9e4e6;
+}
+.logo {
+  gap: 11px;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.7px;
+}
+header span {
+  color: #34615f;
+  border: 1px solid #d5e4e2;
+  border-radius: 20px;
+  padding: 5px 13px;
+  background: #f2f9f7;
+  font-size: 13px;
+}
+main {
+  width: min(90%, 940px);
+  margin: 52px auto;
+}
+.intro {
+  margin-bottom: 27px;
+}
+small {
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #006f60;
+}
+h1 {
+  font-size: clamp(30px, 5vw, 46px);
+  letter-spacing: -0.05em;
+  line-height: 1.13;
+  margin: 10px 0;
+}
+p {
+  max-width: 620px;
+  color: #4a6271;
+  font-size: 16px;
+  margin: 14px 0;
+}
+.panel {
+  background: white;
+  border: 1px solid #d8e2e7;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 4px 14px #1e454908;
+}
+.request {
+  padding: 18px 24px;
+  border-bottom: 1px solid #dfe8eb;
+}
+code {
+  font-size: 16px;
+}
+code b {
+  color: #006d5c;
+  background: #e0f6ed;
+  border-radius: 6px;
+  padding: 5px 10px;
+  margin-right: 8px;
+}
+button {
+  justify-content: center;
+  color: white;
+  background: #006e60;
+  padding: 9px 18px;
+  border-radius: 9px;
+  font: 600 15px/1.5 inherit;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  gap: 16px;
+  cursor: pointer;
+  border: 0;
+}
+button span {
+  font-size: 22px;
+}
+button:disabled {
+  background: #48656b;
+  cursor: wait;
+}
+button:hover:enabled {
+  background: #004b45;
+}
+button:focus-visible {
+  outline: 3px solid #101e33;
+  outline-offset: 3px;
+}
+.flow {
+  justify-content: center;
+  padding: 40px 5%;
+  background: radial-gradient(#dde7eb 1px, transparent 1px) 0 0/16px 16px;
+}
+.node {
+  height: 98px;
+  width: 23%;
+  max-width: 147px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 7px;
+  background: white;
+  border: 1px solid #cad7db;
+  border-radius: 14px;
+  box-shadow: 0 4px 10px #0c334407;
+}
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.node svg {
+  width: 30px;
+}
+.hub {
+  background: #122e3a;
+  color: white;
+  border: 0;
+}
+.hub svg {
+  color: #82eacb;
+}
+.line {
+  height: 2px;
+  background: #b8c9cf;
+  width: 14%;
+}
+.fork {
+  width: 17%;
+  height: 90px;
+  color: #b8c9cf;
+  stroke-width: 2;
+}
+.targets {
+  display: grid;
+  gap: 28px;
+  width: 24%;
+  max-width: 157px;
+}
+.target {
+  background: white;
+  border: 1px solid #cad7db;
+  gap: 9px;
+  justify-content: center;
+  font-weight: 600;
+  height: 53px;
+  border-radius: 11px;
+}
+.target i {
+  height: 8px;
+  width: 8px;
+  border-radius: 50%;
+  background: #9babb3;
+}
+.target.active {
+  background: #def7ee;
+  color: #005d4b;
+  border-color: #0a947a;
+}
+.active i,
+.flow:has(.active) .line {
+  background: #008971;
+}
+.fork .active {
+  stroke: #008971;
+  stroke-width: 3;
+}
+#message {
+  padding: 14px 20px;
+  background: #f7fbfb;
+  color: #355060;
+  text-align: center;
+  border-top: 1px solid #e5edef;
+}
+.stats {
+  margin: 30px 0 14px;
+}
+h2 {
+  font-size: 19px;
+  margin: 0;
+  letter-spacing: -0.5px;
+}
+.stats span,
+footer {
+  font-size: 13px;
+  color: #526876;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+td,
+th {
+  padding: 13px 20px;
+  border-bottom: 1px solid #e3ebed;
+}
+th {
+  font-size: 13px;
+  color: #4b616f;
+  background: #f9fbfc;
+}
+td[colspan] {
+  text-align: center;
+  color: #5e7480;
+  padding: 30px;
+}
+.ok {
+  color: #006c56;
+  font-weight: 600;
+}
+.error {
+  color: #9e4109;
+  font-weight: 600;
+}
+.table {
+  overflow: auto;
+}
+footer {
+  margin-top: 14px;
+}
+@media (max-width: 600px) {
+  main {
+    margin: 28px auto;
+  }
+  .request {
+    padding: 13px;
+  }
+  code,
+  button {
+    font-size: 13px;
+  }
+  code b {
+    margin-right: 1px;
+    padding: 4px;
+  }
+  button {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .flow {
+    font-size: 12px;
+    padding: 23px 3%;
+  }
+  .target {
+    gap: 4px;
+  }
+  .node {
+    height: 78px;
+  }
+  .request span {
+    font-size: 18px;
+  }
+  .stats span {
+    font-size: 11px;
+  }
+  td,
+  th {
+    padding: 10px 8px;
+    font-size: 12px;
+  }
+  #message,
+  p {
+    font-size: 14px;
+  }
+}

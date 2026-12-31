@@ -1,0 +1,165 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nexusflow
+data:
+  NF_ENV: production
+  NF_DATA: ":8080"
+  NF_ADMIN: ":8081"
+  NF_MGMT: ":8082"
+  TLS_CERT: /tls/tls.crt
+  TLS_KEY: /tls/tls.key
+  REDIS_ADDR: quota:6379
+  CACHE_ADDR: cache:6379
+  UPSTREAM_RULES: "https://orders:8443=10.96.0.0/12"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nexusflow-migrate-v1
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 180
+  template:
+    metadata:
+      labels: {app: nexusflow-migration}
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: migrate
+          image: nexusflow:local
+          command: [/migrate]
+          env:
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: nexusflow-secrets, key: MIGRATION_URL}}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nexusflow
+spec:
+  replicas: 2
+  revisionHistoryLimit: 4
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: nexusflow}
+  template:
+    metadata:
+      labels: {app: nexusflow}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: {type: RuntimeDefault}
+      volumes:
+        - name: tls
+          secret: {secretName: nexusflow-tls}
+      containers:
+        - name: gateway
+          image: nexusflow:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: data, containerPort: 8080}
+            - {name: admin, containerPort: 8081}
+            - {name: management, containerPort: 8082}
+          envFrom:
+            - configMapRef: {name: nexusflow}
+          env:
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: nexusflow-secrets, key: DATABASE_URL}}
+            - name: REDIS_PASSWORD
+              valueFrom: {secretKeyRef: {name: nexusflow-secrets, key: REDIS_PASSWORD}}
+          volumeMounts:
+            - {name: tls, mountPath: /tls, readOnly: true}
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {cpu: "2", memory: 768Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          startupProbe:
+            httpGet: {port: management, path: /health}
+            periodSeconds: 3
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: {port: management, path: /health}
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {port: management, path: /ready}
+            periodSeconds: 5
+            timeoutSeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nexusflow
+spec:
+  selector: {app: nexusflow}
+  ports:
+    - {name: https, port: 443, targetPort: data}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: nexusflow
+spec:
+  podSelector:
+    matchLabels: {app: nexusflow}
+  policyTypes: [Ingress,Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: ingress}
+      ports: [{port: 8080}]
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: monitoring}
+      ports: [{port: 8082}]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+      ports: [{port: 53, protocol: UDP},{port: 53, protocol: TCP}]
+    - to:
+        - podSelector:
+            matchLabels: {nexusflow-dependency: approved}
+      ports: [{port: 5432},{port: 6379},{port: 8443}]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: nexusflow
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: nexusflow}
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 70}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: nexusflow
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: nexusflow}

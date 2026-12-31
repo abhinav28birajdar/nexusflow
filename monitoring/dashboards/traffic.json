@@ -1,0 +1,188 @@
+{
+  "title": "NexusFlow · Traffic",
+  "uid": "nexusflow",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "title": "Requests per second",
+      "type": "timeseries",
+      "id": 1,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "sum by(route,status)(rate(nexusflow_http_requests_total[1m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Latency (s)",
+      "type": "timeseries",
+      "id": 2,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum by(le)(rate(nexusflow_http_request_duration_seconds_bucket[1m])))",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by(le)(rate(nexusflow_http_request_duration_seconds_bucket[1m])))",
+          "refId": "B"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by(le)(rate(nexusflow_http_request_duration_seconds_bucket[1m])))",
+          "refId": "C"
+        }
+      ]
+    },
+    {
+      "title": "Health",
+      "type": "timeseries",
+      "id": 3,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "expr": "nexusflow_upstream_health",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Cache hit fraction",
+      "type": "timeseries",
+      "id": 4,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 8
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(nexusflow_cache_hits_total[1m])) / (sum(rate(nexusflow_cache_hits_total[1m])) + sum(rate(nexusflow_cache_misses_total[1m])))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Upstream attempts/s",
+      "type": "timeseries",
+      "id": 5,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 16
+      },
+      "targets": [
+        {
+          "expr": "sum by(instance_id)(rate(nexusflow_upstream_requests_total[1m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Quota rejections/s",
+      "type": "timeseries",
+      "id": 6,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 16
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(nexusflow_rate_limit_rejected_total[1m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Circuit state",
+      "type": "timeseries",
+      "id": 7,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 24
+      },
+      "targets": [
+        {
+          "expr": "nexusflow_circuit_breaker_state",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Replica lag",
+      "type": "timeseries",
+      "id": 8,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 24
+      },
+      "targets": [
+        {
+          "expr": "nexusflow_config_lag",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}

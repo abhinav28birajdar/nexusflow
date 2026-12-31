@@ -1,0 +1,161 @@
+name: nexusflow
+x-deps: &deps
+  init: {condition: service_completed_successfully}
+x-vars: &vars
+  DATABASE_URL_FILE: /run/nf/database
+  REDIS_PASSWORD_FILE: /run/nf/redis
+  REDIS_ADDR: quota:6379
+  CACHE_ADDR: cache:6379
+  NF_DATA: ":8080"
+  NF_ADMIN: ":8081"
+  NF_MGMT: ":8082"
+  NF_PROMETHEUS: http://prometheus:9090
+  UPSTREAM_RULES: "${UPSTREAM_RULES:-http://demo1:9000=172.30.84.0/24,http://demo2:9000=172.30.84.0/24}"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT:-}"
+  NF_LOKI: "${NF_LOKI:-}"
+x-redis: &redis
+  image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+  depends_on: *deps
+  networks: [state]
+  healthcheck:
+    test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /run/redis/pass) redis-cli ping | grep -q PONG"]
+    interval: 4s
+    timeout: 3s
+    retries: 20
+x-gateway: &gateway
+  build: {context: ., target: gateway}
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  volumes: [runtime:/run/nf:ro]
+  environment: *vars
+  networks: [state,upstreams,management]
+  stop_grace_period: 35s
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+    quota: {condition: service_healthy}
+    cache: {condition: service_healthy}
+  healthcheck:
+    test: [CMD, /gateway, check]
+    interval: 5s
+    timeout: 4s
+    retries: 12
+services:
+  init:
+    image: alpine:3.23.3@sha256:25109184c71bdad752c8312a8623239686a9a2071e8825f20acb8f2198c3f659
+    network_mode: none
+    volumes: [runtime:/run/nf,pgsecret:/run/db,rsecret:/run/redis,gsecret:/run/grafana]
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        umask 077
+        for f in /run/db/pass /run/redis/pass /run/grafana/pass; do
+          if ! test -s "$$f"; then head -c 48 /dev/urandom | base64 > "$$f"; fi
+          chmod 444 "$$f"
+        done
+        printf 'host=postgres port=5432 dbname=nexus user=nexus password=%s sslmode=disable' "$$(cat /run/db/pass)" > /run/nf/database
+        cp /run/redis/pass /run/nf/redis
+        printf 'requirepass %s\n' "$$(cat /run/redis/pass)" > /run/redis/redis.conf
+        chmod 444 /run/redis/redis.conf /run/nf/database /run/nf/redis
+  postgres:
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    networks: [state]
+    depends_on: *deps
+    environment:
+      POSTGRES_USER: nexus
+      POSTGRES_DB: nexus
+      POSTGRES_PASSWORD_FILE: /run/db/pass
+    volumes: [pgdata:/var/lib/postgresql,pgsecret:/run/db:ro]
+    healthcheck:
+      test: [CMD, pg_isready, -U, nexus, -d, nexus, -h, 127.0.0.1]
+      interval: 4s
+      timeout: 3s
+      retries: 30
+  quota:
+    <<: *redis
+    command: [redis-server, /run/redis/redis.conf, --maxmemory, 128mb, --maxmemory-policy, noeviction, --appendonly, "yes"]
+    volumes: [rsecret:/run/redis:ro,quota:/data]
+  cache:
+    <<: *redis
+    command: [redis-server, /run/redis/redis.conf, --maxmemory, 128mb, --maxmemory-policy, allkeys-lru, --save, ""]
+    volumes: [rsecret:/run/redis:ro]
+  migrate:
+    build: {context: ., target: gateway}
+    networks: [state]
+    volumes: [runtime:/run/nf:ro]
+    environment: {DATABASE_URL_FILE: /run/nf/database}
+    entrypoint: [/migrate]
+    depends_on:
+      postgres: {condition: service_healthy}
+  gateway:
+    <<: *gateway
+    ports: ["127.0.0.1:8080:8080","127.0.0.1:8081:8081","127.0.0.1:8082:8082"]
+  replica:
+    <<: *gateway
+    profiles: [full]
+    ports: ["127.0.0.1:8090:8080","127.0.0.1:8091:8081","127.0.0.1:8092:8082"]
+  demo1:
+    profiles: [demo,full]
+    build: {context: ., target: demo}
+    environment: {ID: demo1, ADDR: ":9000", CONTROL: ":9001", OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT:-}"}
+    networks: [upstreams]
+    ports: ["127.0.0.1:19101:9001","127.0.0.1:19001:9000"]
+  demo2:
+    profiles: [demo,full]
+    build: {context: ., target: demo}
+    environment: {ID: demo2, ADDR: ":9000", CONTROL: ":9001", OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT:-}"}
+    networks: [upstreams]
+    ports: ["127.0.0.1:19102:9001"]
+  prometheus:
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    networks: [management]
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.path=/prometheus, --storage.tsdb.retention.time=7d, --storage.tsdb.retention.size=1GB]
+    volumes: [./monitoring:/etc/prometheus:ro,metrics:/prometheus]
+    ports: ["127.0.0.1:9090:9090"]
+  grafana:
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+    depends_on: *deps
+    networks: [management]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/grafana/pass
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes: [gsecret:/run/grafana:ro,./monitoring/provisioning:/etc/grafana/provisioning:ro,./monitoring/dashboards:/var/lib/grafana/dashboards:ro,grafana:/var/lib/grafana]
+    ports: ["127.0.0.1:3000:3000"]
+  collector:
+    profiles: [full]
+    image: otel/opentelemetry-collector-contrib:0.151.0@sha256:d57bfe8eee2378f31cb1193239fbcac521d54a5a071fca2bfc106916a32b892d
+    command: [--config=/etc/collector.yaml]
+    volumes: [./monitoring/collector.yaml:/etc/collector.yaml:ro]
+    networks: [management,upstreams]
+  jaeger:
+    profiles: [full]
+    image: jaegertracing/jaeger:2.23.0@sha256:3823829974ccfc2485d2e48b165579091f32295022ae80ca49704e2f4834116e
+    networks: [management]
+    command: ["--config=/etc/jaeger.yaml"]
+    volumes: [./monitoring/jaeger.yaml:/etc/jaeger.yaml:ro]
+    ports: ["127.0.0.1:16686:16686"]
+    mem_limit: 512m
+  loki:
+    profiles: [full]
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+    volumes: [./monitoring/loki.yaml:/etc/nfloki.yaml:ro]
+    command: [-config.file=/etc/nfloki.yaml]
+    networks: [management]
+    mem_limit: 512m
+networks:
+  state: {internal: true}
+  management: {}
+  upstreams:
+    ipam:
+      config: [{subnet: 172.30.84.0/24}]
+volumes:
+  runtime: {}
+  pgsecret: {}
+  rsecret: {}
+  gsecret: {}
+  pgdata: {}
+  quota: {}
+  grafana: {}
+  metrics: {}

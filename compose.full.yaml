@@ -1,0 +1,12 @@
+services:
+  gateway: &telemetry
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+      NF_LOKI: http://loki:3100
+  replica: *telemetry
+  demo1: &demo
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+  demo2: *demo
+  prometheus:
+    volumes: [./monitoring/full:/etc/prometheus/replicas:ro]

@@ -1,0 +1,24 @@
+rule_files: [alerts.yml]
+evaluation_interval: 5s
+tests:
+  - interval: 5s
+    input_series:
+      - series: 'nexusflow_upstream_health{instance_id="one"}'
+        values: '1 0x8 1x36'
+      - series: 'nexusflow_http_requests_total{status="503"}'
+        values: '0+10x24 240+0x30'
+      - series: 'nexusflow_http_requests_total{status="200"}'
+        values: '0+10x54'
+      - series: 'nexusflow_http_request_duration_seconds_bucket{le="1"}'
+        values: '0+0x24 0+10x30'
+      - series: 'nexusflow_http_request_duration_seconds_bucket{le="3"}'
+        values: '0+10x54'
+      - series: 'nexusflow_http_request_duration_seconds_bucket{le="+Inf"}'
+        values: '0+10x54'
+    alert_rule_test:
+      - {eval_time: 30s, alertname: NoHealthyUpstreams, exp_alerts: [{}]}
+      - {eval_time: 60s, alertname: NoHealthyUpstreams, exp_alerts: []}
+      - {eval_time: 90s, alertname: ElevatedLatency, exp_alerts: [{}]}
+      - {eval_time: 90s, alertname: ElevatedErrors, exp_alerts: [{}]}
+      - {eval_time: 210s, alertname: ElevatedLatency, exp_alerts: []}
+      - {eval_time: 210s, alertname: ElevatedErrors, exp_alerts: []}

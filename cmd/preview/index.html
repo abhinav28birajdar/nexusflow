@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+    <title>NexusFlow · Gateway demo</title>
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="logo">
+        <svg
+          width="32"
+          height="32"
+          viewBox="0 0 36 36"
+          fill="none"
+          aria-hidden="true"
+        >
+          <rect width="36" height="36" rx="10" fill="#007867" />
+          <path
+            d="M9 26V10L27 26V10"
+            stroke="white"
+            stroke-width="3.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <circle cx="27" cy="9" r="3" fill="#9AFCE0" /></svg
+        >NexusFlow
+      </div>
+      <span>Public demo</span>
+    </header>
+    <main>
+      <section class="intro">
+        <small>API GATEWAY</small>
+        <h1>Watch a request travel.</h1>
+        <p>
+          Send a request to the Go gateway. It alternates between two HTTP
+          servers and enforces a shared limit of five requests every 30 seconds.
+        </p>
+      </section>
+      <section class="panel">
+        <div class="request">
+          <code><b>GET</b> /demo</code
+          ><button id="send">
+            Send request <span aria-hidden="true">→</span>
+          </button>
+        </div>
+        <div class="flow">
+          <div class="node">
+            <svg viewBox="0 0 28 28">
+              <rect x="3" y="4" width="22" height="16" rx="2" />
+              <path d="M9 24h10M14 20v4M7 10l3 3-3 3m6 0h6" /></svg
+            ><strong>Client</strong>
+          </div>
+          <div class="line"></div>
+          <div class="node hub">
+            <svg viewBox="0 0 28 28">
+              <path
+                d="M3 14h10m0 0c4 0 1-8 7-8h5m-12 8c4 0 1 8 7 8h5m-4-20 4 4-4 4m0 8 4 4-4 4"
+              /></svg
+            ><strong>Gateway</strong>
+          </div>
+          <svg class="fork" viewBox="0 0 110 100" preserveAspectRatio="none">
+            <path d="M0 50H35Q55 50 55 30V20Q55 5 75 5H110" id="path1" />
+            <path d="M0 50H35Q55 50 55 70V80Q55 95 75 95H110" id="path2" />
+          </svg>
+          <div class="targets">
+            <div class="target" id="demo1"><i></i>demo1</div>
+            <div class="target" id="demo2"><i></i>demo2</div>
+          </div>
+        </div>
+        <div role="status" id="message">
+          Send your first request to see which server responds.
+        </div>
+      </section>
+      <section class="stats">
+        <h2>Request history</h2>
+        <span>Current tab · last 10</span>
+      </section>
+      <div class="panel table">
+        <table>
+          <thead>
+            <tr>
+              <th>Local time</th>
+              <th>Status</th>
+              <th>Instance</th>
+              <th>Counter</th>
+              <th>Round trip</th>
+            </tr>
+          </thead>
+          <tbody id="history">
+            <tr>
+              <td colspan="5">No requests yet</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <footer>
+        The counter belongs to each server. Requests from other visitors count
+        toward the same limit.
+      </footer>
+    </main>
+  </body>
+</html>
