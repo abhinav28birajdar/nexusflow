@@ -1,0 +1,88 @@
+# Apply after compose.yaml and compose.full.yaml with the full profile.
+name: nexusflow-cloud
+x-runtime: &runtime
+  restart: unless-stopped
+  ports: !reset []
+  environment:
+    NF_ENV: production
+    NF_LAB: "0"
+    TLS_CERT: /run/tls/server.pem
+    TLS_KEY: /run/tls/server.key
+    DATABASE_URL_FILE: /run/nf/database
+    UPSTREAM_RULES: "http://demo1:9000=172.30.84.0/24,http://demo2:9000=172.30.84.0/24"
+  volumes: !override
+    - appsecret:/run/nf:ro
+    - ./.local/cloud/tls:/run/tls:ro
+  depends_on:
+    access: {condition: service_completed_successfully}
+  networks: [edge]
+x-sample: &sample
+  restart: unless-stopped
+  build: {target: sample}
+  ports: !reset []
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  mem_limit: 96m
+services:
+  access:
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    networks: [state]
+    volumes:
+      - pgsecret:/run/db:ro
+      - rsecret:/run/redis:ro
+      - appsecret:/run/app
+      - ./deployments/cloud/access.sql:/access.sql:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        if [ ! -s /run/app/pass ]; then head -c 36 /dev/urandom | base64 > /run/app/pass; fi
+        export NF_APP_PASSWORD="$$(cat /run/app/pass)"
+        export PGPASSWORD="$$(cat /run/db/pass)"
+        psql -X -v ON_ERROR_STOP=1 -U nexus -h postgres -d nexus -f /access.sql
+        printf 'host=postgres port=5432 dbname=nexus user=nexus_app password=%s sslmode=disable' "$$NF_APP_PASSWORD" >/run/app/database
+        cp /run/redis/pass /run/app/redis
+        chmod 444 /run/app/database /run/app/redis
+  gateway: *runtime
+  replica: *runtime
+  demo1:
+    <<: *sample
+    environment: !override {ID: demo1, OTEL_EXPORTER_OTLP_ENDPOINT: "http://collector:4318"}
+  demo2:
+    <<: *sample
+    environment: !override {ID: demo2, OTEL_EXPORTER_OTLP_ENDPOINT: "http://collector:4318"}
+  postgres: {restart: unless-stopped}
+  cache: {restart: unless-stopped}
+  quota: {restart: unless-stopped}
+  prometheus: {restart: unless-stopped}
+  grafana: {restart: unless-stopped}
+  collector: {restart: unless-stopped}
+  jaeger: {restart: unless-stopped}
+  loki: {restart: unless-stopped}
+  edge:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    networks: [edge]
+    depends_on:
+      gateway: {condition: service_healthy}
+      replica: {condition: service_healthy}
+    environment:
+      NF_DOMAIN: "${NF_DOMAIN:?Set the public hostname or IPv4 address}"
+    ports: ["80:80", "443:443", "127.0.0.1:8181:8181"]
+    volumes:
+      - ./deployments/cloud/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./.local/cloud/tls/server.pem:/etc/caddy/server.pem:ro
+      - ./cmd/preview/index.html:/srv/index.html:ro
+      - ./cmd/preview/style.css:/srv/style.css:ro
+      - ./cmd/preview/app.js:/srv/app.js:ro
+      - acme:/data
+      - caddyconfig:/config
+networks:
+  edge: {}
+volumes:
+  acme: {}
+  appsecret: {}
+  caddyconfig: {}

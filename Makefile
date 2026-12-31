@@ -38,6 +38,7 @@ verify: lint build test
 	npm --prefix frontend audit --audit-level=high
 	$(COMPOSE) config --quiet
 	$(COMPOSE) -f compose.yaml -f compose.full.yaml --profile full config --quiet
+	node tests/cloud.mjs $(COMPOSE)
 	kubeconform -strict -summary -kubernetes-version 1.34.0 deployments/kubernetes
 	gitleaks dir --redact --no-banner .
 	trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --skip-dirs frontend/node_modules .

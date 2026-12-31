@@ -2,6 +2,8 @@
 
 A Go API gateway with a private React console. Route traffic to multiple instances, issue scoped credentials, enforce Redis quotas, inspect request samples and roll back routing changes.
 
+For a Linux server, see the [persistent installation guide](deployments/cloud/README.md). The server profile includes public HTTPS, private administration over SSH, separate database privileges and a restart policy. See [verification results](docs/verification.md) for current test coverage and deployment limits.
+
 ## Windows demo on the prepared computer
 
 The foreground launcher uses Go 1.27.5, Node 26, Chrome and portable dependencies outside Git. From PowerShell in the repository root, run the following when the demo is stopped.

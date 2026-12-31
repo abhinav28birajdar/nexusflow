@@ -21,6 +21,10 @@ FROM base AS demo
 COPY --from=builder /out/demo /demo
 ENTRYPOINT ["/demo"]
 
+FROM base AS sample
+COPY --from=builder /out/sample /sample
+ENTRYPOINT ["/sample"]
+
 FROM base AS gateway
 COPY --from=builder /out/gateway /out/migrate /
 COPY api /api

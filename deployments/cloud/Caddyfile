@@ -1,0 +1,59 @@
+{
+	admin off
+	default_sni {$NF_DOMAIN}
+	servers {
+		timeouts {
+			read_header 5s
+			idle 60s
+		}
+	}
+}
+
+(private_tls) {
+	transport http {
+		tls
+		tls_trust_pool file /etc/caddy/server.pem
+		dial_timeout 3s
+		response_header_timeout 125s
+	}
+}
+
+{$NF_DOMAIN} {
+	tls {
+		issuer acme {
+			dir https://acme-v02.api.letsencrypt.org/directory
+			profile shortlived
+		}
+	}
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Content-Security-Policy "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+	}
+	@static path / /style.css /app.js
+	handle @static {
+		root * /srv
+		file_server
+	}
+	@private path /api/v1 /api/v1/* /metrics /health /ready /mode /debug /debug/*
+	handle @private {
+		respond 404
+	}
+	handle {
+		reverse_proxy gateway:8080 replica:8080 {
+			import private_tls
+			header_up Host {hostport}
+			lb_policy first
+			fail_duration 10s
+		}
+	}
+}
+
+# This listener is published on host loopback only. Use SSH local forwarding.
+http://localhost:8181 {
+	reverse_proxy gateway:8081 {
+		import private_tls
+		header_down -Strict-Transport-Security
+	}
+}
